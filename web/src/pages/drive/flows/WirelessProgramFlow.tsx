@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { api, ApiError } from "../../../api/client";
-import type { CommandStation, User } from "../../../api/types";
+import type { User } from "../../../api/types";
 import {
   driverCapabilities,
   generateLongfredIdentity,
@@ -54,10 +54,11 @@ export default function WirelessProgramFlow({
     stationsError,
     setPairing,
     vehicles,
-    confirmReplacePairing,
-    declineReplacePairing,
+    existingHandsets,
+    beginPairing,
+    continuePairing,
+    declinePairing,
     loadVehicles,
-    setExistingClientKey,
   } = session;
 
   const [pin, setPin] = useState("");
@@ -68,30 +69,6 @@ export default function WirelessProgramFlow({
   const [rosterIds, setRosterIds] = useState<string[]>([]);
   const [jobFrame, setJobFrame] = useState<JobFrame | null>(null);
   const [failDetail, setFailDetail] = useState("");
-
-  const continueWifredAfterPin = useCallback(
-    async (picked: User, cs: CommandStation) => {
-      if (!me) return;
-      setBusy(true);
-      setError(null);
-      setStation(cs);
-      try {
-        const status = await api.remoteStatus(me.layoutId, cs.id, picked.login);
-        if (status.paired) {
-          setExistingClientKey(status.clientKey);
-          setPhase("rePairConfirm");
-          return;
-        }
-        setExistingClientKey(undefined);
-        setPhase("wpEnterPairing");
-      } catch (err) {
-        setError(err);
-      } finally {
-        setBusy(false);
-      }
-    },
-    [me, setBusy, setError, setStation, setPhase, setExistingClientKey],
-  );
 
   const maxRosterSlots = useMemo(() => {
     const driver = wirelessDriverId(device);
@@ -131,7 +108,7 @@ export default function WirelessProgramFlow({
         return;
       }
       if (stations.length === 1 && stations[0]) {
-        await continueWifredAfterPin(user, stations[0]);
+        await beginPairing(user, stations[0], "wifred");
         return;
       }
       setPhase("station");
@@ -308,7 +285,7 @@ export default function WirelessProgramFlow({
         onBack={() => setPhase("wpPin")}
         onStart={() => {
           if (!station || !user) return;
-          void continueWifredAfterPin(user, station);
+          void beginPairing(user, station, "wifred");
         }}
       />
     );
@@ -317,9 +294,11 @@ export default function WirelessProgramFlow({
   if (phase === "rePairConfirm") {
     return (
       <RePairConfirmStep
+        handsets={existingHandsets}
         busy={busy}
-        onKeep={declineReplacePairing}
-        onReplace={() => void confirmReplacePairing()}
+        onBack={declinePairing}
+        onAdd={() => void continuePairing()}
+        onRepair={(clientKey) => void continuePairing(clientKey)}
       />
     );
   }

@@ -43,8 +43,9 @@ export default function WithrottleAdvancedFlow({
     pickedLoco,
     setPickedLoco,
     beginPairing,
-    confirmReplacePairing,
-    declineReplacePairing,
+    existingHandsets,
+    continuePairing,
+    declinePairing,
     proceedToPairingIfReady,
     loadVehicles,
     backFromPairing,
@@ -121,9 +122,11 @@ export default function WithrottleAdvancedFlow({
   if (phase === "rePairConfirm") {
     return (
       <RePairConfirmStep
+        handsets={existingHandsets}
         busy={busy}
-        onKeep={declineReplacePairing}
-        onReplace={() => void confirmReplacePairing()}
+        onBack={declinePairing}
+        onAdd={() => void continuePairing()}
+        onRepair={(clientKey) => void continuePairing(clientKey)}
       />
     );
   }

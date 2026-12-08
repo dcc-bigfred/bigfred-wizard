@@ -37,8 +37,9 @@ export default function GenericPairingFlow({
     pickedLoco,
     setPickedLoco,
     beginPairing,
-    confirmReplacePairing,
-    declineReplacePairing,
+    existingHandsets,
+    continuePairing,
+    declinePairing,
     loadVehicles,
     cancel,
     backFromPairing,
@@ -91,9 +92,11 @@ export default function GenericPairingFlow({
   if (phase === "rePairConfirm") {
     return (
       <RePairConfirmStep
+        handsets={existingHandsets}
         busy={busy}
-        onKeep={declineReplacePairing}
-        onReplace={() => void confirmReplacePairing()}
+        onBack={declinePairing}
+        onAdd={() => void continuePairing()}
+        onRepair={(clientKey) => void continuePairing(clientKey)}
       />
     );
   }

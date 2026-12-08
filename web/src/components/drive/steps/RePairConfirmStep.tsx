@@ -1,6 +1,6 @@
 /**
- * The chosen login already has a live remote session on this station.
- * Keep it (abort this flow) or replace it and start a new pairing.
+ * The chosen login already has handsets of this kind on this station. A new one can
+ * be added next to them; one of them can be paired again, which unpairs it first.
  */
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -9,14 +9,21 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 
+import type { RemoteHandset } from "../../../api/types";
+import { handsetName } from "../../../drive/handsets";
+
 export default function RePairConfirmStep({
+  handsets,
   busy,
-  onKeep,
-  onReplace,
+  onBack,
+  onAdd,
+  onRepair,
 }: {
+  handsets: RemoteHandset[];
   busy: boolean;
-  onKeep: () => void;
-  onReplace: () => void;
+  onBack: () => void;
+  onAdd: () => void;
+  onRepair: (clientKey: string) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -25,14 +32,25 @@ export default function RePairConfirmStep({
         {t("drive.alreadyPairedTitle")}
       </Typography>
       <Typography sx={{ mb: 3, fontSize: "1.15rem" }}>{t("drive.alreadyPairedAsk")}</Typography>
-      <Stack direction="row" spacing={2} justifyContent="space-between">
-        <Button variant="outlined" disabled={busy} onClick={onKeep}>
-          {t("drive.keepExisting")}
+      <Stack spacing={2} sx={{ mb: 3 }}>
+        <Button variant="contained" size="large" disabled={busy} onClick={onAdd}>
+          {busy ? <CircularProgress size={22} color="inherit" /> : t("drive.addHandset")}
         </Button>
-        <Button variant="contained" disabled={busy} onClick={onReplace}>
-          {busy ? <CircularProgress size={22} color="inherit" /> : t("drive.replacePairing")}
-        </Button>
+        {handsets.map((h) => (
+          <Button
+            key={h.clientKey}
+            variant="outlined"
+            size="large"
+            disabled={busy}
+            onClick={() => onRepair(h.clientKey)}
+          >
+            {t("drive.repairHandset", { name: handsetName(h) })}
+          </Button>
+        ))}
       </Stack>
+      <Button disabled={busy} onClick={onBack}>
+        {t("drive.keepExisting")}
+      </Button>
     </Box>
   );
 }

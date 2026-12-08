@@ -195,16 +195,27 @@ export interface RemotePairing {
   pairingCV4?: number;
   pairingCode?: string;
   displayLabel: string;
+  createdAt: number;
   expiresAt: number;
   instructions: string;
 }
 
+/** One of the user's paired handsets, as far as the wizard needs it. */
+export interface RemoteHandset {
+  clientKey: string;
+  /** Only LongFred has one. */
+  uuid?: string;
+  protocol: RemoteProtocol;
+  name?: string;
+  ip?: string;
+  pairedAt?: number;
+  /** Paired by a code, not by registering itself. */
+  byCode: boolean;
+}
+
 export interface RemoteStatus {
-  protocol?: string;
-  paired: boolean;
-  clientKey?: string;
-  allowAllVehicles: boolean;
-  pendingPairing?: unknown;
+  pendingPairing: { createdAt: number } | null;
+  handsets: RemoteHandset[];
 }
 
 export interface CvEntry {
