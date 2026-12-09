@@ -46,8 +46,9 @@ export default function RailboxFlow({
     expired,
     vehicles,
     beginPairing,
-    confirmReplacePairing,
-    declineReplacePairing,
+    existingHandsets,
+    continuePairing,
+    declinePairing,
     proceedToPairingIfReady,
     loadVehicles,
     backFromPairing,
@@ -161,9 +162,11 @@ export default function RailboxFlow({
   if (phase === "rePairConfirm") {
     return (
       <RePairConfirmStep
+        handsets={existingHandsets}
         busy={busy}
-        onKeep={declineReplacePairing}
-        onReplace={() => void confirmReplacePairing()}
+        onBack={declinePairing}
+        onAdd={() => void continuePairing()}
+        onRepair={(clientKey) => void continuePairing(clientKey)}
       />
     );
   }

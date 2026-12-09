@@ -44,8 +44,9 @@ export default function WlanmausFlow({
     expired,
     vehicles,
     beginPairing,
-    confirmReplacePairing,
-    declineReplacePairing,
+    existingHandsets,
+    continuePairing,
+    declinePairing,
     proceedToPairingIfReady,
     loadVehicles,
     backFromPairing,
@@ -135,9 +136,11 @@ export default function WlanmausFlow({
   if (phase === "rePairConfirm") {
     return (
       <RePairConfirmStep
+        handsets={existingHandsets}
         busy={busy}
-        onKeep={declineReplacePairing}
-        onReplace={() => void confirmReplacePairing()}
+        onBack={declinePairing}
+        onAdd={() => void continuePairing()}
+        onRepair={(clientKey) => void continuePairing(clientKey)}
       />
     );
   }

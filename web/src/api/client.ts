@@ -256,13 +256,11 @@ export const api = {
       as,
     }),
 
-  unpairSession: (layoutId: number, csId: number, as: string, clientKey?: string) => {
-    const q = clientKey ? `?clientKey=${encodeURIComponent(clientKey)}` : "";
-    return request<void>(
-      `/api/v1/layouts/${layoutId}/command-stations/${csId}/remotes/session${q}`,
+  unpairSession: (layoutId: number, csId: number, as: string, clientKey: string) =>
+    request<void>(
+      `/api/v1/layouts/${layoutId}/command-stations/${csId}/remotes/session?clientKey=${encodeURIComponent(clientKey)}`,
       { method: "DELETE", as },
-    );
-  },
+    ),
 
   remoteStatus: (layoutId: number, csId: number, as: string) =>
     request<RemoteStatus>(

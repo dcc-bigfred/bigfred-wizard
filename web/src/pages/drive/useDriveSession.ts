@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { api, ApiError } from "../../api/client";
-import type { CommandStation, HandsetSetup, RemotePairing, User, Vehicle } from "../../api/types";
+import type {
+  CommandStation,
+  HandsetSetup,
+  RemoteHandset,
+  RemotePairing,
+  User,
+  Vehicle,
+} from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import {
   isFredProgramDevice,
@@ -11,6 +18,7 @@ import {
   protocolForDevice,
   type DriveDevice,
 } from "../../drive/devices";
+import { codeWasUsed, repairable } from "../../drive/handsets";
 import { ownedVehicles, supportsProtocol } from "./helpers";
 import type { Phase } from "./types";
 
@@ -26,8 +34,8 @@ export interface DriveSession {
   setPairing: (p: RemotePairing | null) => void;
   paired: boolean;
   setPaired: (v: boolean) => void;
-  existingClientKey: string | undefined;
-  setExistingClientKey: (key: string | undefined) => void;
+  /** The user's handsets that can be paired again instead of adding a new one. */
+  existingHandsets: RemoteHandset[];
   vehicles: Vehicle[] | null;
   setVehicles: (v: Vehicle[] | null) => void;
   pickedLoco: Vehicle | null;
@@ -49,9 +57,11 @@ export interface DriveSession {
   loadHandsetSetup: () => Promise<void>;
   retryHandsetSetup: () => void;
   startPairing: (picked: User, cs: CommandStation, d: DriveDevice) => Promise<void>;
+  /** Starts pairing, after asking if the user already has such handsets. */
   beginPairing: (picked: User, cs: CommandStation, d: DriveDevice) => Promise<void>;
-  confirmReplacePairing: () => Promise<void>;
-  declineReplacePairing: () => void;
+  /** Goes on from that question; unpairs the given handset first. */
+  continuePairing: (unpairClientKey?: string) => Promise<void>;
+  declinePairing: () => void;
   proceedToPairingIfReady: () => void;
   loadVehicles: (picked: User) => Promise<Vehicle[] | null>;
   cancel: () => Promise<void>;
@@ -76,7 +86,7 @@ export function useDriveSession({
   const [station, setStation] = useState<CommandStation | null>(null);
   const [pairing, setPairing] = useState<RemotePairing | null>(null);
   const [paired, setPaired] = useState(false);
-  const [existingClientKey, setExistingClientKey] = useState<string | undefined>();
+  const [existingHandsets, setExistingHandsets] = useState<RemoteHandset[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
   const [pickedLoco, setPickedLoco] = useState<Vehicle | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,6 +152,19 @@ export function useDriveSession({
     [me, setPhase],
   );
 
+  // A wiFred gets its code later, while it is being programmed.
+  const goOn = useCallback(
+    async (picked: User, cs: CommandStation, d: DriveDevice) => {
+      if (d === "wifred") {
+        setPhase("wpEnterPairing");
+        setBusy(false);
+        return;
+      }
+      await startPairing(picked, cs, d);
+    },
+    [startPairing, setPhase],
+  );
+
   const beginPairing = useCallback(
     async (picked: User, cs: CommandStation, d: DriveDevice) => {
       if (!me) return;
@@ -150,43 +173,38 @@ export function useDriveSession({
       setStation(cs);
       try {
         const status = await api.remoteStatus(me.layoutId, cs.id, picked.login);
-        if (status.paired) {
-          setExistingClientKey(status.clientKey);
+        const existing = repairable(status, protocolForDevice(d));
+        setExistingHandsets(existing);
+        if (existing.length > 0) {
           setPhase("rePairConfirm");
           setBusy(false);
           return;
         }
-        setExistingClientKey(undefined);
-        await startPairing(picked, cs, d);
+        await goOn(picked, cs, d);
       } catch (err) {
         setError(err);
         setBusy(false);
       }
     },
-    [me, startPairing, setPhase],
+    [me, goOn, setPhase],
   );
 
-  const confirmReplacePairing = async () => {
+  const continuePairing = async (unpairClientKey?: string) => {
     if (!me || !user || !station || !device) return;
     setBusy(true);
     setError(null);
     try {
-      await api.unpairSession(me.layoutId, station.id, user.login, existingClientKey);
-      setExistingClientKey(undefined);
-      if (device === "wifred") {
-        setPhase("wpEnterPairing");
-        setBusy(false);
-        return;
+      if (unpairClientKey) {
+        await api.unpairSession(me.layoutId, station.id, user.login, unpairClientKey);
       }
-      await startPairing(user, station, device);
+      await goOn(user, station, device);
     } catch (err) {
       setError(err);
       setBusy(false);
     }
   };
 
-  const declineReplacePairing = () => {
-    setExistingClientKey(undefined);
+  const declinePairing = () => {
     setPhase("user");
     setUser(null);
     setBusy(false);
@@ -318,7 +336,7 @@ export function useDriveSession({
         .remoteStatus(me.layoutId, station.id, user.login)
         .then((status) => {
           consecutiveFailures = 0;
-          if (status.paired) setPaired(true);
+          if (codeWasUsed(pairing, status)) setPaired(true);
         })
         .catch((err) => {
           consecutiveFailures += 1;
@@ -362,8 +380,7 @@ export function useDriveSession({
     setPairing,
     paired,
     setPaired,
-    existingClientKey,
-    setExistingClientKey,
+    existingHandsets,
     vehicles,
     setVehicles,
     pickedLoco,
@@ -386,8 +403,8 @@ export function useDriveSession({
     retryHandsetSetup,
     startPairing,
     beginPairing,
-    confirmReplacePairing,
-    declineReplacePairing,
+    continuePairing,
+    declinePairing,
     proceedToPairingIfReady,
     loadVehicles,
     cancel,
